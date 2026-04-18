@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ColorBurst - Magical Kids Coloring Books</title>
+  <meta name="description" content="Instant download coloring books for kids plus AI custom coloring page generator." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://js.stripe.com/v3/"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Nunito', sans-serif; background: #0a0118; color: #fff; min-height: 100vh; overflow-x: hidden; }
+
+    @keyframes twinkle { 0%,100%{opacity:0.15;transform:scale(1)} 50%{opacity:0.7;transform:scale(1.5)} }
+    @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+    @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+    @keyframes fadeUp { from{transform:translateY(30px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+    /* STARS */
+    .star { position: fixed; border-radius: 50%; pointer-events: none; animation: twinkle ease-in-out infinite; z-index: 0; }
+
+    /* NAV */
+    nav { position: sticky; top: 0; z-index: 100; background: rgba(15,5,35,0.9); backdrop-filter: blur(16px); border-bottom: 1px solid rgba(255,100,200,0.2); padding: 0 2rem; display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .logo { font-family: 'Fredoka One', cursive; font-size: 22px; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .logo span { color: #FF6B9D; }
+    .cart-btn { background: linear-gradient(135deg, #FF6B9D, #A855F7); border: none; border-radius: 20px; padding: 8px 20px; color: #fff; font-family: 'Fredoka One', cursive; font-size: 16px; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+    .cart-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(255,107,157,0.5); }
+
+    /* HERO */
+    .hero { text-align: center; padding: 5rem 2rem 4rem; position: relative; z-index: 1; animation: fadeUp 0.8s ease; }
+    .hero-badge { display: inline-block; background: linear-gradient(135deg, rgba(255,107,157,0.2), rgba(168,85,247,0.2)); border: 1px solid rgba(255,107,157,0.4); border-radius: 30px; padding: 6px 18px; margin-bottom: 1.5rem; font-size: 13px; color: #FF6B9D; font-weight: 700; }
+    .hero h1 { font-family: 'Fredoka One', cursive; font-size: clamp(2.5rem, 6vw, 5rem); line-height: 1.1; margin-bottom: 1.2rem; text-shadow: 0 0 40px rgba(255,107,157,0.3); }
+    .hero h1 .gradient { background: linear-gradient(135deg, #FF6B9D, #A855F7, #45B7D1); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero p { font-size: 18px; color: rgba(255,255,255,0.65); max-width: 520px; margin: 0 auto 2.5rem; line-height: 1.7; }
+    .hero-btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary { background: linear-gradient(135deg, #FF6B9D, #e0457a); border: none; border-radius: 28px; padding: 14px 32px; color: #fff; font-family: 'Fredoka One', cursive; font-size: 18px; cursor: pointer; box-shadow: 0 8px 30px rgba(255,107,157,0.4); transition: transform 0.2s; }
+    .btn-primary:hover { transform: translateY(-3px); }
+    .btn-outline { background: transparent; border: 2px solid rgba(168,85,247,0.6); border-radius: 28px; padding: 14px 32px; color: #fff; font-family: 'Fredoka One', cursive; font-size: 18px; cursor: pointer; transition: all 0.2s; }
+    .btn-outline:hover { background: rgba(168,85,247,0.15); border-color: #A855F7; }
+
+    /* SHOP */
+    .section { padding: 3rem 2rem 5rem; position: relative; z-index: 1; }
+    .section-title { font-family: 'Fredoka One', cursive; font-size: clamp(1.8rem, 4vw, 2.8rem); text-align: center; margin-bottom: 0.4rem; }
+    .section-sub { text-align: center; color: rgba(255,255,255,0.5); margin-bottom: 2.5rem; }
+    .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; max-width: 1100px; margin: 0 auto; }
+    .product-card { background: rgba(255,255,255,0.04); border-radius: 20px; overflow: hidden; transition: transform 0.25s, box-shadow 0.25s; cursor: pointer; }
+    .product-card:hover { transform: translateY(-6px); }
+    .product-thumb { height: 140px; display: flex; align-items: center; justify-content: center; font-size: 64px; position: relative; }
+    .product-tag { position: absolute; top: 10px; right: 10px; color: #fff; border-radius: 12px; padding: 2px 10px; font-size: 11px; font-weight: 800; }
+    .product-info { padding: 1rem 1.2rem 1.2rem; }
+    .product-info h3 { font-family: 'Fredoka One', cursive; font-size: 18px; margin-bottom: 4px; }
+    .product-info p { color: rgba(255,255,255,0.5); font-size: 13px; margin-bottom: 12px; }
+    .product-footer { display: flex; align-items: center; justify-content: space-between; }
+    .price { font-family: 'Fredoka One', cursive; font-size: 22px; }
+    .add-btn { border: none; border-radius: 16px; padding: 7px 16px; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer; transition: background 0.3s; }
+
+    /* AI GENERATOR */
+    .generator { padding: 4rem 2rem; max-width: 800px; margin: 0 auto; position: relative; z-index: 1; }
+    .gen-box { background: rgba(168,85,247,0.08); border: 1px solid rgba(168,85,247,0.3); border-radius: 24px; padding: 2rem; }
+    .gen-input-row { display: flex; gap: 10px; margin-bottom: 1rem; }
+    .gen-input { flex: 1; background: rgba(255,255,255,0.07); border: 1.5px solid rgba(168,85,247,0.4); border-radius: 14px; padding: 12px 16px; color: #fff; font-family: 'Nunito', sans-serif; font-size: 15px; outline: none; }
+    .gen-input::placeholder { color: rgba(255,255,255,0.3); }
+    .gen-btn { background: linear-gradient(135deg, #A855F7, #7c3aed); border: none; border-radius: 14px; padding: 12px 24px; color: #fff; font-family: 'Fredoka One', cursive; font-size: 16px; cursor: pointer; min-width: 110px; }
+    .gen-btn:disabled { background: rgba(168,85,247,0.3); cursor: not-allowed; }
+    .theme-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 20px; padding: 4px 12px; color: rgba(255,255,255,0.6); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+    .chip:hover { background: rgba(168,85,247,0.2); color: #fff; }
+    .loading-box { text-align: center; padding: 3rem 0; color: rgba(255,255,255,0.5); }
+    .spin { display: inline-block; font-size: 48px; animation: spin 2s linear infinite; }
+    .svg-output { background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.4); margin-top: 1.5rem; }
+    .svg-output svg { width: 100%; height: auto; display: block; }
+    .gen-actions { display: flex; gap: 10px; margin-top: 14px; justify-content: center; }
+    .btn-green { background: linear-gradient(135deg, #10B981, #059669); border: none; border-radius: 14px; padding: 10px 22px; color: #fff; font-family: 'Fredoka One', cursive; font-size: 15px; cursor: pointer; }
+    .btn-purple-outline { background: rgba(168,85,247,0.15); border: 1.5px solid rgba(168,85,247,0.4); border-radius: 14px; padding: 10px 22px; color: #fff; font-family: 'Fredoka One', cursive; font-size: 15px; cursor: pointer; }
+
+    /* PRICING */
+    .pricing-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; max-width: 900px; margin: 0 auto; }
+    .pricing-card { border-radius: 24px; padding: 2rem 1.5rem; position: relative; }
+    .pricing-card.highlight { transform: scale(1.04); }
+    .popular-badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); color: #fff; border-radius: 20px; padding: 3px 14px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .pricing-card h3 { font-family: 'Fredoka One', cursive; font-size: 22px; margin-bottom: 6px; }
+    .pricing-price { font-family: 'Fredoka One', cursive; font-size: 32px; margin-bottom: 1.2rem; }
+    .pricing-features { list-style: none; margin-bottom: 1.5rem; }
+    .pricing-features li { font-size: 14px; color: rgba(255,255,255,0.7); padding: 5px 0; display: flex; align-items: center; gap: 8px; }
+    .pricing-btn { width: 100%; border-radius: 16px; padding: 11px 0; color: #fff; font-family: 'Fredoka One', cursive; font-size: 16px; cursor: pointer; }
+
+    /* CART DRAWER */
+    .overlay { position: fixed; inset: 0; z-index: 200; display: flex; }
+    .overlay-bg { flex: 1; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
+    .drawer { width: 360px; background: #0f0523; border-left: 1px solid rgba(255,107,157,0.2); padding: 2rem; display: flex; flex-direction: column; animation: slideIn 0.3s ease; }
+    .drawer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+    .drawer-header h2 { font-family: 'Fredoka One', cursive; font-size: 22px; }
+    .close-btn { background: none; border: none; color: rgba(255,255,255,0.6); font-size: 22px; cursor: pointer; }
+    .cart-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
+    .cart-item-emoji { font-size: 32px; }
+    .cart-item-info { flex: 1; }
+    .cart-item-title { font-family: 'Fredoka One', cursive; font-size: 15px; }
+    .cart-item-sub { color: rgba(255,255,255,0.5); font-size: 12px; }
+    .cart-item-price { font-family: 'Fredoka One', cursive; color: #FF6B9D; font-size: 16px; }
+    .cart-total { display: flex; justify-content: space-between; margin-bottom: 16px; font-family: 'Fredoka One', cursive; font-size: 20px; }
+    .checkout-btn { width: 100%; background: linear-gradient(135deg, #FF6B9D, #A855F7); border: none; border-radius: 16px; padding: 14px 0; color: #fff; font-family: 'Fredoka One', cursive; font-size: 18px; cursor: pointer; box-shadow: 0 8px 30px rgba(255,107,157,0.3); }
+    .checkout-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .secure-note { text-align: center; color: rgba(255,255,255,0.4); font-size: 12px; margin-top: 10px; }
+    .empty-cart { text-align: center; color: rgba(255,255,255,0.4); margin-top: 3rem; }
+
+    /* SUCCESS */
+    .success-banner { background: linear-gradient(135deg, #10B981, #059669); padding: 1rem 2rem; text-align: center; font-family: 'Fredoka One', cursive; font-size: 20px; }
+
+    /* ERROR */
+    .error-box { margin-top: 16px; padding: 12px 16px; background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); border-radius: 12px; color: #f87171; font-size: 14px; }
+
+    @media (max-width: 600px) {
+      .drawer { width: 100vw; }
+      .gen-input-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- STARS -->
+<div id="stars"></div>
+
+<!-- SUCCESS BANNER -->
+<div id="success-banner" class="success-banner" style="display:none">
+  🎉 Payment successful! Check your email for your download links!
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">🎨 Color<span>Burst</span></div>
+  <button class="cart-btn" onclick="toggleCart()">🛒 Cart (<span id="cart-count">0</span>)</button>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">✨ 500+ happy kids coloring every day!</div>
+  <h1>Magical Coloring Books<br><span class="gradient">for Little Artists</span></h1>
+  <p>Instant download coloring books PLUS our magical AI generator — type any idea and get a custom coloring page in seconds!</p>
+  <div class="hero-btns">
+    <button class="btn-primary" onclick="document.getElementById('shop').scrollIntoView({behavior:'smooth'})">🛍️ Shop Books</button>
+    <button class="btn-outline" onclick="document.getElementById('generator').scrollIntoView({behavior:'smooth'})">✨ AI Generator</button>
+  </div>
+</section>
+
+<!-- SHOP -->
+<section class="section" id="shop">
+  <h2 class="section-title">🎨 Coloring Book Shop</h2>
+  <p class="section-sub">Instant PDF downloads — print as many times as you want!</p>
+  <div class="products-grid" id="products-grid"></div>
+</section>
+
+<!-- AI GENERATOR -->
+<section class="generator" id="generator">
+  <div style="text-align:center;margin-bottom:2.5rem">
+    <h2 class="section-title">✨ AI Coloring Page Generator</h2>
+    <p class="section-sub">Type anything — get a custom coloring page in seconds!</p>
+  </div>
+  <div class="gen-box">
+    <div class="gen-input-row">
+      <input class="gen-input" id="gen-prompt" placeholder="e.g. friendly dragon with a castle..." onkeydown="if(event.key==='Enter')generatePage()" />
+      <button class="gen-btn" id="gen-btn" onclick="generatePage()">✨ Create!</button>
+    </div>
+    <div class="theme-chips" id="theme-chips"></div>
+    <div id="gen-output"></div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="section" id="pricing">
+  <h2 class="section-title">Simple Pricing 💝</h2>
+  <p class="section-sub">Start free, upgrade when you love it</p>
+  <div class="pricing-grid" id="pricing-grid"></div>
+</section>
+
+<!-- CART DRAWER -->
+<div class="overlay" id="cart-overlay" style="display:none" onclick="handleOverlayClick(event)">
+  <div class="overlay-bg"></div>
+  <div class="drawer">
+    <div class="drawer-header">
+      <h2>🛒 Your Cart</h2>
+      <button class="close-btn" onclick="toggleCart()">✕</button>
+    </div>
+    <div id="cart-items" style="flex:1;overflow-y:auto"></div>
+    <div id="cart-footer"></div>
+  </div>
+</div>
+
+<script>
+// ================================================================
+// STRIPE - LIVE KEY (connected to your Chime account)
+// ================================================================
+const STRIPE_KEY = "pk_live_51TNQrSRqJv8h1pFWqNFtxgSB7RCtRcz1IckVBZAXiOGuAyGQaeU5rbQ844HHpBPvDVE9kgAbKQiIW3gtixzWan8500EtSjNXwa";
+const stripe = Stripe(STRIPE_KEY);
+
+// ================================================================
+// AFTER CREATING PRODUCTS IN STRIPE DASHBOARD:
+// Stripe Dashboard → Products → Add Product → copy Price ID
+// Replace the placeholder values below with your real Price IDs
+// ================================================================
+const PRICE_IDS = {
+  "Magical Unicorns": "price_1TNfxkRqJv8h1pFWzgaUAn0s",
+  "Dino World":       "price_1TNfzdRqJv8h1pFWdPFflxdq",
+  "Ocean Friends":    "price_1TNg0dRqJv8h1pFWtvONKwIY",
+  "Space Adventure":  "price_1TNg0yRqJv8h1pFWJQlcoVuU",
+  "Fairy Garden":     "price_1TNg3LRqJv8h1pFWsJD8tjAO",
+  "Jungle Safari":    "price_REPLACE_ME",
+  "Family Monthly":   "price_1TNg3pRqJv8h1pFWnx3d5jpV",
+};
+
+// ================================================================
+// PRODUCTS
+// ================================================================
+const PRODUCTS = [
+  { id:1, title:"Magical Unicorns", pages:30, price:4.99, emoji:"🦄", tag:"Bestseller", color:"#FF6B9D" },
+  { id:2, title:"Dino World",       pages:25, price:3.99, emoji:"🦕", tag:"New",        color:"#4ECDC4" },
+  { id:3, title:"Ocean Friends",    pages:28, price:4.99, emoji:"🐠", tag:"Popular",    color:"#45B7D1" },
+  { id:4, title:"Space Adventure",  pages:32, price:5.99, emoji:"🚀", tag:"Fan Fave",   color:"#A855F7" },
+  { id:5, title:"Fairy Garden",     pages:24, price:3.99, emoji:"🧚", tag:"Cute!",      color:"#F59E0B" },
+  { id:6, title:"Jungle Safari",    pages:30, price:4.99, emoji:"🦁", tag:"Adventure",  color:"#10B981" },
+];
+
+const THEMES = ["unicorn","dragon","princess","robot","mermaid","dinosaur","superhero","fairy","pirate","astronaut"];
+
+const PLANS = [
+  { name:"Starter", price:"Free", features:["3 AI generations/day","5 free coloring pages","Basic themes"], color:"#4ECDC4", cta:"Get Started", highlight:false },
+  { name:"Family",  price:"$7.99/mo", features:["Unlimited AI generations","All 30+ book library","New pages monthly","Print-ready PDFs"], color:"#FF6B9D", cta:"Start Free Trial", highlight:true },
+  { name:"Lifetime",price:"$29.99", features:["Everything in Family","Lifetime access","Future books free","Priority support"], color:"#A855F7", cta:"Buy Once", highlight:false },
+];
+
+// ================================================================
+// CART STATE
+// ================================================================
+let cart = [];
+
+// ================================================================
+// STARS
+// ================================================================
+const starsEl = document.getElementById('stars');
+for (let i = 0; i < 30; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  const size = Math.random() * 5 + 2;
+  s.style.cssText = `width:${size}px;height:${size}px;left:${Math.random()*100}%;top:${Math.random()*100}%;background:hsl(${Math.random()*60+300},100%,80%);animation-duration:${Math.random()*3+2}s;animation-delay:${Math.random()*3}s`;
+  starsEl.appendChild(s);
+}
+
+// ================================================================
+// RENDER PRODUCTS
+// ================================================================
+const grid = document.getElementById('products-grid');
+PRODUCTS.forEach(p => {
+  grid.innerHTML += `
+    <div class="product-card" style="border:1px solid ${p.color}33" onmouseenter="this.style.boxShadow='0 20px 50px ${p.color}30'" onmouseleave="this.style.boxShadow=''">
+      <div class="product-thumb" style="background:linear-gradient(135deg,${p.color}22,${p.color}44)">
+        ${p.emoji}
+        <span class="product-tag" style="background:${p.color}">${p.tag}</span>
+      </div>
+      <div class="product-info">
+        <h3>${p.title}</h3>
+        <p>${p.pages} pages • Printable PDF</p>
+        <div class="product-footer">
+          <span class="price" style="color:${p.color}">$${p.price}</span>
+          <button class="add-btn" id="add-${p.id}" style="background:linear-gradient(135deg,${p.color},${p.color}cc)" onclick="addToCart(${p.id})">Add to Cart</button>
+        </div>
+      </div>
+    </div>`;
+});
+
+// ================================================================
+// RENDER PRICING
+// ================================================================
+const pricingGrid = document.getElementById('pricing-grid');
+PLANS.forEach(plan => {
+  pricingGrid.innerHTML += `
+    <div class="pricing-card ${plan.highlight?'highlight':''}" style="background:${plan.highlight?`linear-gradient(145deg,${plan.color}15,${plan.color}08)`:'rgba(255,255,255,0.04)'};border:${plan.highlight?2:1}px solid ${plan.color}${plan.highlight?'66':'33'};${plan.highlight?`box-shadow:0 20px 60px ${plan.color}20`:''}">
+      ${plan.highlight?`<div class="popular-badge" style="background:${plan.color}">⭐ Most Popular</div>`:''}
+      <h3>${plan.name}</h3>
+      <div class="pricing-price" style="color:${plan.color}">${plan.price}</div>
+      <ul class="pricing-features">${plan.features.map(f=>`<li><span style="color:${plan.color}">✓</span>${f}</li>`).join('')}</ul>
+      <button class="pricing-btn" style="background:${plan.highlight?`linear-gradient(135deg,${plan.color},${plan.color}cc)`:'transparent'};border:1.5px solid ${plan.color}">${plan.cta}</button>
+    </div>`;
+});
+
+// ================================================================
+// RENDER THEME CHIPS
+// ================================================================
+const chipsEl = document.getElementById('theme-chips');
+THEMES.forEach(t => {
+  const btn = document.createElement('button');
+  btn.className = 'chip';
+  btn.textContent = t;
+  btn.onclick = () => { document.getElementById('gen-prompt').value = t; };
+  chipsEl.appendChild(btn);
+});
+
+// ================================================================
+// CART FUNCTIONS
+// ================================================================
+function addToCart(id) {
+  const p = PRODUCTS.find(x => x.id === id);
+  cart.push(p);
+  updateCartCount();
+  const btn = document.getElementById(`add-${id}`);
+  const orig = btn.textContent;
+  btn.textContent = '✓ Added!';
+  btn.style.background = '#10B981';
+  setTimeout(() => { btn.textContent = orig; btn.style.background = `linear-gradient(135deg,${p.color},${p.color}cc)`; }, 1500);
+}
+
+function updateCartCount() {
+  document.getElementById('cart-count').textContent = cart.length;
+}
+
+function toggleCart() {
+  const overlay = document.getElementById('cart-overlay');
+  const visible = overlay.style.display !== 'none';
+  overlay.style.display = visible ? 'none' : 'flex';
+  if (!visible) renderCart();
+}
+
+function handleOverlayClick(e) {
+  if (e.target.classList.contains('overlay-bg')) toggleCart();
+}
+
+function removeFromCart(idx) {
+  cart.splice(idx, 1);
+  updateCartCount();
+  renderCart();
+}
+
+function renderCart() {
+  const itemsEl = document.getElementById('cart-items');
+  const footerEl = document.getElementById('cart-footer');
+  if (cart.length === 0) {
+    itemsEl.innerHTML = `<div class="empty-cart"><div style="font-size:48px;margin-bottom:12px">🎨</div><p>Your cart is empty!<br>Add some coloring books.</p></div>`;
+    footerEl.innerHTML = '';
+    return;
+  }
+  itemsEl.innerHTML = cart.map((item, i) => `
+    <div class="cart-item">
+      <span class="cart-item-emoji">${item.emoji}</span>
+      <div class="cart-item-info">
+        <div class="cart-item-title">${item.title}</div>
+        <div class="cart-item-sub">${item.pages} pages PDF</div>
+      </div>
+      <span class="cart-item-price">$${item.price}</span>
+      <button onclick="removeFromCart(${i})" style="background:none;border:none;color:rgba(255,255,255,0.3);cursor:pointer;font-size:16px">✕</button>
+    </div>`).join('');
+  const total = cart.reduce((s,i) => s+i.price, 0).toFixed(2);
+  footerEl.innerHTML = `
+    <div class="cart-total"><span>Total</span><span style="color:#FF6B9D">$${total}</span></div>
+    <button class="checkout-btn" id="checkout-btn" onclick="checkout()">💳 Checkout Now</button>
+    <p class="secure-note">Secure checkout via Stripe • Instant PDF delivery</p>`;
+}
+
+async function checkout() {
+  const btn = document.getElementById('checkout-btn');
+  btn.disabled = true;
+  btn.textContent = 'Redirecting to Stripe...';
+  try {
+    const lineItems = cart.map(item => ({ price: PRICE_IDS[item.title], quantity: 1 }));
+    await stripe.redirectToCheckout({
+      lineItems,
+      mode: 'payment',
+      successUrl: window.location.origin + window.location.pathname + '?success=true',
+      cancelUrl: window.location.origin + window.location.pathname,
+    });
+  } catch(e) {
+    btn.disabled = false;
+    btn.textContent = '💳 Checkout Now';
+    alert('Checkout error: ' + e.message + '\n\nMake sure you have added your Stripe Price IDs to the code.');
+  }
+}
+
+// ================================================================
+// AI GENERATOR
+// ================================================================
+async function generatePage() {
+  const prompt = document.getElementById('gen-prompt').value.trim();
+  if (!prompt) return;
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = true; btn.textContent = 'Drawing...';
+  const output = document.getElementById('gen-output');
+  output.innerHTML = `<div class="loading-box"><div class="spin">🎨</div><p style="margin-top:12px">Creating your magical coloring page...</p></div>`;
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514', max_tokens: 1000,
+        system: 'You are an expert SVG coloring page creator for children. Output ONLY valid SVG code, nothing else — no markdown, no backticks, no explanation. SVG viewBox="0 0 400 400". Use ONLY black strokes (stroke="#1a1a1a") stroke-width 2-4. Fill ALL shapes with white. Draw cute cartoon outlines with 5-10+ elements.',
+        messages: [{ role: 'user', content: `Create a kids coloring page of: ${prompt}` }],
+      }),
+    });
+    const data = await res.json();
+    const text = data.content?.find(b => b.type === 'text')?.text || '';
+    const match = text.match(/<svg[\s\S]*<\/svg>/i);
+    if (match) {
+      output.innerHTML = `
+        <div class="svg-output">${match[0]}</div>
+        <div class="gen-actions">
+          <button class="btn-green" onclick="downloadSVG()">⬇️ Download Free</button>
+          <button class="btn-purple-outline" onclick="generatePage()">🔄 Regenerate</button>
+        </div>`;
+      window._lastSVG = match[0];
+      window._lastPrompt = prompt;
+    } else {
+      output.innerHTML = `<div class="error-box">Couldn't generate image. Try a different description!</div>`;
+    }
+  } catch(e) {
+    output.innerHTML = `<div class="error-box">Something went wrong. Please try again.</div>`;
+  }
+  btn.disabled = false; btn.textContent = '✨ Create!';
+}
+
+function downloadSVG() {
+  if (!window._lastSVG) return;
+  const blob = new Blob([window._lastSVG], { type: 'image/svg+xml' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `coloring-${(window._lastPrompt||'page').replace(/\s+/g,'-')}.svg`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+// ================================================================
+// SUCCESS PAGE
+// ================================================================
+if (new URLSearchParams(window.location.search).get('success')) {
+  document.getElementById('success-banner').style.display = 'block';
+  window.scrollTo(0, 0);
+}
+</script>
+</body>
+</html>
